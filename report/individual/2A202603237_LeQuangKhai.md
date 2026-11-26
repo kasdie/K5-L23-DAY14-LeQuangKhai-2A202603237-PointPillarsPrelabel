@@ -18,18 +18,18 @@ AI hỗ trợ rà ảnh camera, đối chiếu cụm điểm LiDAR và lưu ch�
 | Cấu hình | Xóa | Thêm | Sửa | Chi phí |
 |---|---:|---:|---:|---:|
 | Gốc | 52 | 1 | 0 | 16.6 |
-| `best_config.json` | | | | |
+| `best_config.json` | 5 | 14 | 0 | 15.5 |
 
-- Tham số đã đổi trong `best_config.json`: ...
-- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra): ...
-- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: ...
+- Tăng `score_thr` từ `0.1` lên `0.5`, giữ `min_points=0`. Hai giá trị `min_points=0` và `5` hòa điểm ở ngưỡng `0.5`.
+- Leave-one-out cho `s01f55` chọn `(0.5, 0)` và đạt 7.3, mức thấp nhất trong lưới là 3.3. Với `s02f15`, cấu hình `(0.5, 0)` đạt 5.9 so với mức thấp nhất 4.3. Với `s03f41`, cấu hình `(0.1, 0)` đạt 9.0 so với mức thấp nhất 2.3.
+- Cấu hình thiếu ổn định trên từng frame. Vẫn dùng `(0.5, 0)` cho tập B vì nó có tổng chi phí thấp nhất trên ba frame A. Số hộp sót tăng nên cần rà lại ảnh và LiDAR khi sửa B.
 
 ## 3. Trước/sau (bước 8)
 
-![so sánh](../../d14_2A202603237/compare/<frame>.jpg)
+![So sánh cấu hình gốc và cấu hình đã tune trên s03f41](../../d14_2A202603237/compare/s03f41.jpg)
 
-- `scripts/pp_compare.py` báo giảm (hoặc tăng) ...% công sửa trên tập A.
-- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: ...
+- `scripts/pp_compare.py` báo giảm khoảng 7% chi phí sửa trên A, từ 16.6 xuống 15.5. Chi phí ở `s03f41` giảm từ 9.0 xuống 2.3, còn `s01f55` tăng từ 3.3 lên 7.3 và `s02f15` tăng từ 4.3 lên 5.9.
+- Dự đoán đúng về hướng tăng ngưỡng và sai về giá trị `0.3`. Tại `0.3`, chi phí tăng lên 18.3. Tại `0.5`, số hộp cần xóa giảm từ 52 xuống 5 và số hộp cần thêm tăng từ 1 lên 14. Tổng chi phí giảm 1.1 điểm. Số hộp tính là cần sửa theo công thức bằng 0 ở cả hai cấu hình. Phép đo yaw so sánh phương trục dài nên không đếm thao tác đảo đầu xe 180° trong lượt rà A.
 
 ## 4. Tập B
 
@@ -37,10 +37,14 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_2A202603237/frames_B.txt --co
 
 | Xóa | Thêm | Sửa | Chi phí |
 |---:|---:|---:|---:|
-| | | | |
+| 54 | 22 | 2 | 39.2 |
 
-- Loại box tốn công sửa nhất ở tập B: ...
+- 38 trong số 54 hộp cần xóa mang nhãn Car. Cyclist là lớp thiếu nhiều nhất, với 12 trong số 22 hộp cần thêm. Hai hộp ghép được nhưng cần sửa là Car cần đổi thành Truck.
+- `ref_B.json` có 150 cuboid trên đủ 12 frame, gồm 123 Car, 17 Cyclist, 7 Pedestrian, 2 Truck và 1 Bus. AI hỗ trợ rà ảnh camera theo từng hộp dự đoán, lấy thêm ứng viên từ lượt suy luận ngưỡng gốc và dựng hộp mới từ ảnh camera cùng các cụm điểm LiDAR. Các chỉnh sửa đã được lưu và xuất từ CVAT. Số thao tác trong bảng do script tính bằng ghép BEV IoU, nên có thể khác số thao tác gán nhãn.
 
 ## 5. Giới hạn
 
-- Nêu ít nhất 2 giới hạn (ví dụ: chỉ 3 frame tune; model KITTI không có Truck/Bus; chi phí là công thức, chưa phải thời gian sửa thật): ...
+- Chỉ tune trên ba frame. Kết quả leave-one-out cho thấy một frame có thể ảnh hưởng mạnh đến cấu hình được chọn.
+- Mô hình KITTI chỉ học Car, Cyclist và Pedestrian. Truck và Bus được suy ra từ luật kích thước nên cần đối chiếu riêng trên VF.
+- Chi phí xóa, thêm và sửa là điểm có trọng số theo công thức của lab. Báo cáo không đo thời gian sửa trong CVAT.
+- Bản nhãn do AI rà soát. Các trường hợp che khuất, rất ít điểm hoặc lớp khó phân biệt còn có sai số. Ví dụ, phương tiện nhỏ phía sau hàng rào ở `s04f56` được gán Cyclist dựa trên ảnh cam06 và cụm điểm LiDAR, nhưng hàng rào che một phần phương tiện. Một xe lớn nhìn qua cam05 ở `s01f20` chưa đủ căn cứ xác nhận tâm hộp nằm trong 50 m.

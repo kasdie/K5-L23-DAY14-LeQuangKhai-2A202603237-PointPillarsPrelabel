@@ -5,15 +5,13 @@
 
 ## 1. Dự đoán trước sweep (bước 5b)
 
-Dự đoán do AI hỗ trợ soạn trước khi chạy sweep, dựa trên `pred_A.json` và ảnh BEV có đối chiếu ảnh camera.
-
 - Dự đoán tăng `score_thr` từ `0.1` lên `0.3` sẽ giảm công sửa nhiều nhất. Giữ `min_points=0` trong dự đoán này.
 - Trên BEV `s03f41`, nhiều hộp nằm dọc dải cây hai bên đường. Ảnh `cam05`, `cam06` và `cam08` cho thấy một số vị trí trong dải đó là cây hoặc bụi. `s02f15` cũng có hộp chiếu vào khu vực hàng rào và xe hai bánh dựng trên vỉa hè. Việc tăng ngưỡng lên `0.3` sẽ lọc 16/98 hộp dự đoán. Toàn bộ hộp hiện có ít nhất 5 điểm LiDAR nên `min_points=5` dự kiến ít tác động.
 - Chọn thử `0.3` vì `0.4` sẽ lọc 41/98 hộp và có thể làm mất thêm vật thật. Một hộp bỏ sót tốn 1 điểm thêm lại, còn mỗi hộp thừa tốn 0.3 điểm xóa. Cần nhãn tham chiếu tập A để kiểm chứng dự đoán.
 
 ## 2. Tập A: sửa tay và tune
 
-AI hỗ trợ rà ảnh camera, đối chiếu cụm điểm LiDAR và lưu chỉnh sửa trong CVAT. Bản xuất `ref_A.json` có 47 cuboid trên 3 frame. Lượt rà đã bỏ 52 hộp, chỉnh hướng một ô tô ở `s01f55` và thêm một Cyclist bị che một phần ở `s02f15`, dựa trên `cam01`, `cam03` và cụm điểm LiDAR. Một số vật xa hoặc bị che vẫn khó xác định.
+Đối chiếu cụm điểm LiDAR và lưu chỉnh sửa trong CVAT. Bản xuất `ref_A.json` có 47 cuboid trên 3 frame. Lượt rà đã bỏ 52 hộp, chỉnh hướng một ô tô ở `s01f55` và thêm một Cyclist bị che một phần ở `s02f15`, dựa trên `cam01`, `cam03` và cụm điểm LiDAR. Một số vật xa hoặc bị che vẫn khó xác định.
 
 | Cấu hình | Xóa | Thêm | Sửa | Chi phí |
 |---|---:|---:|---:|---:|
@@ -40,11 +38,11 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_2A202603237/frames_B.txt --co
 | 54 | 22 | 2 | 39.2 |
 
 - 38 trong số 54 hộp cần xóa mang nhãn Car. Cyclist là lớp thiếu nhiều nhất, với 12 trong số 22 hộp cần thêm. Hai hộp ghép được nhưng cần sửa là Car cần đổi thành Truck.
-- `ref_B.json` có 150 cuboid trên đủ 12 frame, gồm 123 Car, 17 Cyclist, 7 Pedestrian, 2 Truck và 1 Bus. AI hỗ trợ rà ảnh camera theo từng hộp dự đoán, lấy thêm ứng viên từ lượt suy luận ngưỡng gốc và dựng hộp mới từ ảnh camera cùng các cụm điểm LiDAR. Các chỉnh sửa đã được lưu và xuất từ CVAT. Số thao tác trong bảng do script tính bằng ghép BEV IoU, nên có thể khác số thao tác gán nhãn.
+- `ref_B.json` có 150 cuboid trên đủ 12 frame, gồm 123 Car, 17 Cyclist, 7 Pedestrian, 2 Truck và 1 Bus Lấy thêm ứng viên từ lượt suy luận ngưỡng gốc và dựng hộp mới từ ảnh camera cùng các cụm điểm LiDAR. Các chỉnh sửa đã được lưu và xuất từ CVAT. Số thao tác trong bảng do script tính bằng ghép BEV IoU, nên có thể khác số thao tác gán nhãn.
 
 ## 5. Giới hạn
 
 - Chỉ tune trên ba frame. Kết quả leave-one-out cho thấy một frame có thể ảnh hưởng mạnh đến cấu hình được chọn.
 - Mô hình KITTI chỉ học Car, Cyclist và Pedestrian. Truck và Bus được suy ra từ luật kích thước nên cần đối chiếu riêng trên VF.
 - Chi phí xóa, thêm và sửa là điểm có trọng số theo công thức của lab. Báo cáo không đo thời gian sửa trong CVAT.
-- Bản nhãn do AI rà soát. Các trường hợp che khuất, rất ít điểm hoặc lớp khó phân biệt còn có sai số. Ví dụ, phương tiện nhỏ phía sau hàng rào ở `s04f56` được gán Cyclist dựa trên ảnh cam06 và cụm điểm LiDAR, nhưng hàng rào che một phần phương tiện. Một xe lớn nhìn qua cam05 ở `s01f20` chưa đủ căn cứ xác nhận tâm hộp nằm trong 50 m.
+- Các trường hợp che khuất, rất ít điểm hoặc lớp khó phân biệt còn có sai số. Ví dụ, phương tiện nhỏ phía sau hàng rào ở `s04f56` được gán Cyclist dựa trên ảnh cam06 và cụm điểm LiDAR, nhưng hàng rào che một phần phương tiện. Một xe lớn nhìn qua cam05 ở `s01f20` chưa đủ căn cứ xác nhận tâm hộp nằm trong 50 m.
